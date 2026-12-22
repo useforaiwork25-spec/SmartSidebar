@@ -24,17 +24,23 @@ object ShizukuRecentsHelper {
         }
     }
 
+    private fun runShizukuCommand(cmd: Array<String>): Process {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java
+        )
+        method.isAccessible = true
+        return method.invoke(null, cmd, null, null) as Process
+    }
+
     fun getRecentApps(context: Context, maxCount: Int = 10): List<RecentAppItem> {
         if (!isShizukuReady()) return emptyList()
 
         val packages = mutableListOf<String>()
         try {
-            // Shizuku ke through dumpsys activity recents run karega
-            val process = Shizuku.newProcess(
-                arrayOf("sh", "-c", "dumpsys activity recents"),
-                null,
-                null
-            )
+            val process = runShizukuCommand(arrayOf("sh", "-c", "dumpsys activity recents"))
             val reader = BufferedReader(InputStreamReader(process.inputStream))
             val regex = Regex("""A=\d+:([a-zA-Z0-9._]+)""")
             var line: String?
@@ -58,7 +64,7 @@ object ShizukuRecentsHelper {
         val result = mutableListOf<RecentAppItem>()
         for (pkg in packages) {
             try {
-                val launchIntent = pm.getLaunchIntentForPackage(pkg) ?: continue
+                pm.getLaunchIntentForPackage(pkg) ?: continue
                 val appInfo = pm.getApplicationInfo(pkg, 0)
                 val label = pm.getApplicationLabel(appInfo).toString()
                 val icon = pm.getApplicationIcon(appInfo)
